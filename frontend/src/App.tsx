@@ -72,6 +72,13 @@ interface WhitelistEntry {
 
 type View = 'dashboard' | 'libraries' | 'whitelist';
 
+function profileImageSrc(imageUrl: string | null | undefined, id: number | 'me') {
+  if (imageUrl && /^https:\/\/cdn\.intra\.42\.fr\/(users|userprofil)\//.test(imageUrl)) {
+    return `/api/profile-images/${id}`;
+  }
+  return imageUrl || undefined;
+}
+
 function App() {
   const API_BASE = ''; // Use relative paths since we're behind a reverse proxy
 
@@ -607,7 +614,7 @@ function App() {
                     <p className="text-[10px] text-slate-500 font-mono">{user.login}</p>
                   </div>
                   <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-primary">
-                    <img src={user.image_url} alt="Profile" />
+                    <img src={profileImageSrc(user.image_url, 'me')} alt="Profile" />
                   </div>
                 </div>
               </div>
@@ -675,7 +682,7 @@ function App() {
                                 <tr key={student.id} className="hover:bg-slate-800/20 transition-colors">
                                   <td className="px-4 py-2 sticky left-0 bg-card z-30 cursor-pointer group/student" onClick={() => scrollToStudent(student.id)}>
                                     <div className="flex items-center gap-2">
-                                      <img src={student.image_url} className="w-12 h-12 rounded-lg object-cover border border-transparent group-hover/student:border-primary transition-all" />
+                                      <img src={profileImageSrc(student.image_url, student.id)} className="w-12 h-12 rounded-lg object-cover border border-transparent group-hover/student:border-primary transition-all" />
                                       <p className="text-base font-bold truncate max-w-[120px] group-hover/student:text-primary transition-colors">{student.name.split(' ')[0]}</p>
                                     </div>
                                   </td>
@@ -784,7 +791,7 @@ function App() {
                         >
                           <div className="flex items-start justify-between">
                             <div className="flex items-center gap-5">
-                              <img src={student.image_url} alt={student.name} className="w-24 h-24 rounded-2xl object-cover border-2 border-border shadow-md" />
+                              <img src={profileImageSrc(student.image_url, student.student_id)} alt={student.name} className="w-24 h-24 rounded-2xl object-cover border-2 border-border shadow-md" />
                               <div className="min-w-0">
                                 <h4 className="font-black text-2xl truncate text-slate-100">{student.name}</h4>
                                 <p className="text-sm text-slate-500 font-mono mb-3">{student.login}</p>
@@ -881,7 +888,7 @@ function App() {
                       .slice(0, searchTerm === '' ? 12 : undefined)
                       .map(student => (
                       <div key={student.id} className="bg-[#1c2333] border border-border rounded-xl p-4 flex flex-col items-center text-center group hover:border-primary transition-all relative">
-                        <img src={student.image_url} className="w-16 h-16 rounded-full object-cover mb-4 border-2 border-border group-hover:border-primary transition-all" />
+                        <img src={profileImageSrc(student.image_url, student.id)} className="w-16 h-16 rounded-full object-cover mb-4 border-2 border-border group-hover:border-primary transition-all" />
                         <p className="text-xs font-bold truncate w-full">{student.name}</p>
                         <p className="text-[10px] text-slate-500 font-mono">{student.login}</p>
                         <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1166,7 +1173,7 @@ function App() {
                 {enrollForm.studentId ? (
                   <div className="flex items-center justify-between p-4 rounded-xl border border-primary bg-primary/10 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
                     <div className="flex items-center gap-4">
-                      <img src={students.find(s => s.id === enrollForm.studentId)?.image_url} className="w-12 h-12 rounded-full object-cover border border-primary shadow-md" alt="" />
+                      <img src={profileImageSrc(students.find(s => s.id === enrollForm.studentId)?.image_url, enrollForm.studentId)} className="w-12 h-12 rounded-full object-cover border border-primary shadow-md" alt="" />
                       <div>
                         <p className="font-bold text-primary">{students.find(s => s.id === enrollForm.studentId)?.name}</p>
                         <p className="text-xs text-slate-500 font-mono">{students.find(s => s.id === enrollForm.studentId)?.login}</p>
@@ -1194,7 +1201,7 @@ function App() {
                           }}
                           className="flex items-center gap-3 p-3 rounded-xl border border-border bg-[#1c2333] hover:border-slate-500 transition-all text-left"
                         >
-                          <img src={student.image_url} className="w-10 h-10 rounded-full object-cover border border-border shadow-md" alt="" />
+                          <img src={profileImageSrc(student.image_url, student.id)} className="w-10 h-10 rounded-full object-cover border border-border shadow-md" alt="" />
                           <div className="min-w-0">
                             <p className="text-xs font-bold truncate">{student.name}</p>
                             <p className="text-[10px] text-slate-500 font-mono truncate">{student.login}</p>

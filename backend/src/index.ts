@@ -221,6 +221,33 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+let cdnToken: { value: string; expiresAt: number } | undefined;
+let cdnTokenRequest: Promise<string> | undefined;
+
+async function get42CdnToken(): Promise<string> {
+  if (cdnToken && cdnToken.expiresAt > Date.now()) return cdnToken.value;
+
+  cdnTokenRequest ??= axios.post<{ access_token: string; expires_in: number }>(
+    'https://api.intra.42.fr/oauth/token',
+    {
+      grant_type: 'client_credentials',
+      client_id: process.env.FORTYTWO_APP_ID,
+      client_secret: process.env.FORTYTWO_APP_SECRET
+    },
+    { timeout: 5000, maxRedirects: 0 }
+  ).then(({ data }) => {
+    cdnToken = {
+      value: data.access_token,
+      expiresAt: Date.now() + (data.expires_in - 30) * 1000
+    };
+    return cdnToken.value;
+  }).finally(() => {
+    cdnTokenRequest = undefined;
+  });
+
+  return cdnTokenRequest;
+}
+
 // Auth Routes
 app.get('/api/auth/42', (req, res) => {
   const UID = process.env.FORTYTWO_APP_ID;
@@ -341,6 +368,46 @@ const requireAuth = async (req: any, res: any, next: any) => {
 
 app.get('/api/auth/me', requireAuth, (req: any, res) => {
   res.json(req.user);
+});
+
+app.get('/api/profile-images/:id', requireAuth, async (req: any, res) => {
+  const { id } = req.params;
+  if (id !== 'me' && (!/^[1-9]\d*$/.test(id) || Number(id) > 2147483647)) {
+    return res.sendStatus(404);
+  }
+
+  try {
+    const imageUrl = id === 'me'
+      ? req.user.image_url
+      : (await pool.query('SELECT image_url FROM students WHERE id = $1', [id])).rows[0]?.image_url;
+    if (!imageUrl?.startsWith('https://cdn.intra.42.fr/')) return res.sendStatus(404);
+
+    const url = new URL(imageUrl);
+    if (url.origin !== 'https://cdn.intra.42.fr' || !/^\/(users|userprofil)\//.test(url.pathname)) {
+      return res.sendStatus(404);
+    }
+
+    const token = await get42CdnToken();
+    const image = await axios.get<Buffer>(url.href, {
+      headers: { Authorization: `Bearer ${token}` },
+      responseType: 'arraybuffer',
+      maxContentLength: 5 * 1024 * 1024,
+      maxRedirects: 0,
+      timeout: 5000
+    });
+    const contentType = image.headers['content-type'];
+    if (typeof contentType !== 'string' || !/^image\/(jpeg|png|gif|webp|avif)$/i.test(contentType)) {
+      return res.sendStatus(502);
+    }
+
+    res.set('Cache-Control', id === 'me' ? 'no-store' : 'private, max-age=300');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.type(contentType).send(image.data);
+  } catch (error) {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    console.warn('[42 CDN] Profile image request failed:', status ?? 'request error');
+    res.sendStatus(status === 404 ? 404 : 502);
+  }
 });
 
 app.post('/api/auth/logout', (req, res) => {
